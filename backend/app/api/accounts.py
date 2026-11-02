@@ -155,7 +155,7 @@ def check_attribution(service_id: int, body: AttributionBody | None = None, ctx:
     if running is not None and running.status == "running":
         raise HTTPException(409, {"code": "reanalysis_running", "message": "A re-analysis is running. Try again when it is done."})
     try:
-        return reattribution.run(ctx.repo, ctx.scan_client(), ctx.phone.load().old_number(), service_id, body.confirm, body.expect_moves)
+        return reattribution.run(ctx.repo, ctx.scan_provider(), ctx.phone.load().old_number(), service_id, body.confirm, body.expect_moves)
     except reattribution.NotFound:
         raise _not_found() from None
     except reattribution.PlanChanged:

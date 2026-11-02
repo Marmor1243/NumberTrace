@@ -299,12 +299,12 @@ class TestGmailAdapter:
                        "gmail_unavailable", "network_error", "not_found", "invalid_request", "gmail_api_error"]
         assert {c for c in gmail_codes if map_error(GmailApiError(c)).fatal} == _FATAL  # same stop-the-scan decision
 
-    def test_token_problems_map_to_auth_or_network_and_unexpected_errors_are_never_disguised(self):
+    def test_reauth_maps_to_auth_required_and_unexpected_errors_are_never_disguised(self):
         assert map_error(ReauthRequired()).code is ErrorCode.AUTH_REQUIRED and map_error(ReauthRequired()).provider_code == "reauth_required"
-        assert map_error(OAuthError("invalid_grant")).code is ErrorCode.AUTH_REQUIRED
-        assert map_error(OAuthError("network_error")).code is ErrorCode.NETWORK
         with pytest.raises(KeyError):
             map_error(KeyError("bug"))
+        with pytest.raises(OAuthError):  # a failed token refresh has always surfaced as an internal error: not translated
+            map_error(OAuthError("token_request_failed"))
 
         class Boom(FakeGmail):
             def profile(self):
@@ -312,6 +312,13 @@ class TestGmailAdapter:
 
         with pytest.raises(KeyError):  # a programming error surfaces as itself, not as a provider condition
             GmailProvider(Boom([])).identity()
+
+        class RefreshFails(FakeGmail):
+            def profile(self):
+                raise OAuthError("token_request_failed")
+
+        with pytest.raises(OAuthError):
+            GmailProvider(RefreshFails([])).stats()
 
     def test_reauth_during_a_request_surfaces_as_a_provider_error(self):
         class NoToken(FakeGmail):

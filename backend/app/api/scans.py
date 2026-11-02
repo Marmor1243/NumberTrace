@@ -62,7 +62,7 @@ def _run(ctx: AppContext, scan_id: int, plan: ScanPlan, cancel: threading.Event)
     stop = threading.Event()
     threading.Thread(target=_heartbeat, args=(ctx.repo, scan_id, stop), daemon=True, name=f"scan-{scan_id}-heartbeat").start()
     try:
-        run_scan(scan_id, ctx.scan_client(), ctx.repo, ctx.phone.load().old_number(), plan, cancel)
+        run_scan(scan_id, ctx.scan_provider(), ctx.repo, ctx.phone.load().old_number(), plan, cancel)
     except Exception as exc:  # run_scan finalises on its own; this is the last line of defence against a stuck "running"
         ctx.repo.finish_scan(scan_id, "failed", "internal_error",
                              f"NumberTrace hit an internal error ({type(exc).__name__}). Results found so far were kept.")

@@ -32,9 +32,8 @@ from itertools import zip_longest
 from app.analysis.classifier import account_signal, analyze_email, finding_from_metadata
 from app.analysis.domains import parse_sender
 from app.analysis.models import EmailKind, EmailRecord
-from app.gmail.client import GmailApiError, GmailClient
-from app.gmail.messages import parse_message
-from app.gmail.session import ReauthRequired
+from app.mail import ErrorCode, MailProvider, MessageRef, ProviderError
+from app.mail.gmail_provider import ensure_provider, error_from_gmail_code, gmail_code, is_reauth_required
 from app.phone.numbers import OldNumber
 from app.services.repository import Repository
 
@@ -175,21 +174,23 @@ def _safe(fn, *args):
     """Run a fetch in a worker thread; never let one bad message kill the scan. No content is logged."""
     try:
         return ("ok", fn(*args))
-    except GmailApiError as exc:
-        return ("gone", None) if exc.code == "not_found" else ("err", exc.code)
-    except ReauthRequired:
-        return ("fatal", "reauth_required")
+    except ProviderError as exc:
+        if exc.code is ErrorCode.NOT_FOUND:
+            return ("gone", None)
+        # The scan engine keeps passing failure codes around as the short text it always used (stored on the ledger, shown
+        # in messages), so the provider's own code is used here, not the neutral category.
+        return ("fatal", "reauth_required") if is_reauth_required(exc) else ("err", gmail_code(exc))
     except Exception as exc:
         log.warning("Message fetch failed with an internal error: %s", type(exc).__name__)
         return ("err", "internal_error")
 
 
-def _fetch_metadata(client: GmailClient, message_id: str) -> EmailRecord:
-    return parse_message(client.get_message_metadata(message_id))
+def _fetch_metadata(provider: MailProvider, message_id: str) -> EmailRecord:
+    return provider.fetch_headers(MessageRef(provider.mailbox, message_id)).record
 
 
-def _fetch_full(client: GmailClient, message_id: str) -> EmailRecord:
-    return parse_message(client.get_message(message_id))
+def _fetch_full(provider: MailProvider, message_id: str) -> EmailRecord:
+    return provider.fetch_full(MessageRef(provider.mailbox, message_id)).record
 
 
 def _outcome(status: str, payload, n: _State) -> tuple[EmailRecord | None, str | None]:
@@ -201,11 +202,11 @@ def _outcome(status: str, payload, n: _State) -> tuple[EmailRecord | None, str |
         n.fail_streak = 0
         return None, None
     if status == "fatal":
-        raise ReauthRequired()
+        raise error_from_gmail_code("reauth_required")
     n.fail_streak += 1
     n.last_failure = payload
     if payload in _FATAL:
-        raise GmailApiError(payload)
+        raise error_from_gmail_code(payload)
     return None, payload
 
 
@@ -227,7 +228,7 @@ def _progress(repo: Repository, scan_id: int, phase: str, n: _State) -> None:
     )
 
 
-def _iter_pages(client: GmailClient, plan: ScanPlan, cancel: threading.Event, n: _State, retry_ids: list[str]) -> Iterator[list[str]]:
+def _iter_pages(provider: MailProvider, plan: ScanPlan, cancel: threading.Event, n: _State, retry_ids: list[str]) -> Iterator[list[str]]:
     """Yields lists of ids. Always pages to the end of every search (unless cancelled)."""
     queries = build_queries(plan)
     n.queries_total = len(queries)
@@ -237,12 +238,13 @@ def _iter_pages(client: GmailClient, plan: ScanPlan, cancel: threading.Event, n:
         # One page per query, interleaved so every category is represented in a small sample.
         pages = []
         for i, q in enumerate(queries):
-            page = client.list_page(q, None, plan.sample_size)
+            page = provider.list(q, None, plan.sample_size)
+            ids = [ref.native_id for ref in page.refs]
             if page.estimate is not None:
                 n.estimates[i] = page.estimate
             n.queries_done += 1
-            n.search_hits += len(page.ids)
-            pages.append(page.ids)
+            n.search_hits += len(ids)
+            pages.append(ids)
         yield [i for batch in zip_longest(*pages) for i in batch if i]
         return
     for qi, query in enumerate(queries):
@@ -250,12 +252,13 @@ def _iter_pages(client: GmailClient, plan: ScanPlan, cancel: threading.Event, n:
         while True:
             if cancel.is_set():
                 return
-            page = client.list_page(query, token, plan.page_size)
+            page = provider.list(query, token, plan.page_size)
+            ids = [ref.native_id for ref in page.refs]
             if page.estimate is not None:
                 n.estimates[qi] = page.estimate  # keeps changing as pages are read; only ever shown as "about"
-            n.search_hits += len(page.ids)
-            yield page.ids
-            token = page.next_token
+            n.search_hits += len(ids)
+            yield ids
+            token = page.next_cursor
             if not token:
                 break
         n.queries_done += 1
@@ -287,13 +290,13 @@ def _classify(rec: EmailRecord, n: _State) -> bool:
     return False
 
 
-def _analyse_domain(domain, recs, plan, old, client, repo, scan_id, n, pool, ledger: set[str]) -> None:
+def _analyse_domain(domain, recs, plan, old, provider, repo, scan_id, n, pool, ledger: set[str]) -> None:
     recs.sort(key=lambda r: (_KIND_RANK[account_signal(r)], -(r.sent_at.timestamp() if r.sent_at else 0)))
     cap = plan.full_cap
     top, rest = (recs, []) if cap is None else (recs[:cap], recs[cap:])
     findings, no_finding = [], []
     mapper = pool.map if pool else map
-    for rec, (status, payload) in zip(top, mapper(lambda r: _safe(_fetch_full, client, r.message_id), top)):
+    for rec, (status, payload) in zip(top, mapper(lambda r: _safe(_fetch_full, provider, r.message_id), top)):
         full, failure = _outcome(status, payload, n)
         if failure:  # keep the service (headers say it exists) but do NOT treat the message as analysed
             n.failed_full[rec.message_id] = (rec, failure)
@@ -315,11 +318,11 @@ def _analyse_domain(domain, recs, plan, old, client, repo, scan_id, n, pool, led
     _save_findings(repo, scan_id, findings + skipped, n)
 
 
-def _stage1(client, repo, plan, cancel, n, known, retry_ids, pool, ledger) -> bool:
+def _stage1(provider, repo, plan, cancel, n, known, retry_ids, pool, ledger) -> bool:
     """List + metadata. Returns False if cancelled."""
     this_scan: set[str] = set()
     limit = plan.limit
-    for page in _iter_pages(client, plan, cancel, n, retry_ids):
+    for page in _iter_pages(provider, plan, cancel, n, retry_ids):
         fresh = []
         for mid in page:
             if mid in this_scan:
@@ -340,7 +343,7 @@ def _stage1(client, repo, plan, cancel, n, known, retry_ids, pool, ledger) -> bo
             batch = take[start : start + plan.chunk]
             n.attempted += len(batch)
             ignored = []
-            for mid, (status, payload) in zip(batch, pool.map(lambda i: _safe(_fetch_metadata, client, i), batch)):
+            for mid, (status, payload) in zip(batch, pool.map(lambda i: _safe(_fetch_metadata, provider, i), batch)):
                 rec, failure = _outcome(status, payload, n)
                 if failure:
                     n.failed_meta[mid] = failure
@@ -359,7 +362,7 @@ def _stage1(client, repo, plan, cancel, n, known, retry_ids, pool, ledger) -> bo
     return True
 
 
-def _retry_round(client, repo, plan, old, cancel, n, ledger, sleep) -> None:
+def _retry_round(provider, repo, plan, old, cancel, n, ledger, sleep) -> None:
     """One more, gentler (sequential) attempt for every message that failed. Anything still failing stays failed."""
     if cancel.is_set() or not (n.failed_meta or n.failed_full):
         return
@@ -368,7 +371,7 @@ def _retry_round(client, repo, plan, old, cancel, n, ledger, sleep) -> None:
     for mid in list(n.failed_meta):
         if cancel.is_set():
             return
-        status, payload = _safe(_fetch_metadata, client, mid)
+        status, payload = _safe(_fetch_metadata, provider, mid)
         if status == "gone":
             del n.failed_meta[mid]
         elif status == "ok":
@@ -383,11 +386,11 @@ def _retry_round(client, repo, plan, old, cancel, n, ledger, sleep) -> None:
     retry_domains = dict(n.pending)
     n.pending.clear()
     for domain, recs in retry_domains.items():
-        _analyse_domain(domain, recs, plan, old, client, repo, n.scan_id, n, None, ledger)
+        _analyse_domain(domain, recs, plan, old, provider, repo, n.scan_id, n, None, ledger)
     for mid, (rec, _old_code) in list(n.failed_full.items()):
         if cancel.is_set():
             return
-        status, payload = _safe(_fetch_full, client, mid)
+        status, payload = _safe(_fetch_full, provider, mid)
         if status == "ok":
             del n.failed_full[mid]
             n.full += 1
@@ -404,22 +407,23 @@ def _retry_round(client, repo, plan, old, cancel, n, ledger, sleep) -> None:
             n.failed_full[mid] = (rec, payload)
 
 
-def _run(scan_id, client, repo, old, plan, cancel, n: _State, sleep) -> bool:
+def _run(scan_id, provider, repo, old, plan, cancel, n: _State, sleep) -> bool:
     """True if every stage ran to its end (not stopped by a cancel request)."""
     n.scan_id = scan_id
     ledger = set(repo.failure_ids())
     known = repo.seen_ids(reprocess_metadata_only=plan.comprehensive)
     try:
-        n.mailbox_total = client.profile().get("messagesTotal")
-    except GmailApiError as exc:
-        if exc.code in _FATAL:
+        stats = provider.stats()  # the one mailbox-statistics request of the whole scan
+        n.mailbox_total = stats.messages_total if stats else None
+    except ProviderError as exc:
+        if exc.fatal:  # lost authorization or permission would fail every request that follows: stop now
             raise
     except AttributeError:
         pass
     _progress(repo, scan_id, "listing", n)
 
     with ThreadPoolExecutor(max_workers=plan.workers) as pool:
-        finished_listing = _stage1(client, repo, plan, cancel, n, known, sorted(ledger), pool, ledger)
+        finished_listing = _stage1(provider, repo, plan, cancel, n, known, sorted(ledger), pool, ledger)
         if not finished_listing:
             return False
         _progress(repo, scan_id, "analysing", n)
@@ -427,15 +431,15 @@ def _run(scan_id, client, repo, old, plan, cancel, n: _State, sleep) -> bool:
             if cancel.is_set():
                 return False
             del n.pending[domain]
-            _analyse_domain(domain, recs, plan, old, client, repo, scan_id, n, pool, ledger)
+            _analyse_domain(domain, recs, plan, old, provider, repo, scan_id, n, pool, ledger)
             _progress(repo, scan_id, "analysing", n)
-    _retry_round(client, repo, plan, old, cancel, n, ledger, sleep)
+    _retry_round(provider, repo, plan, old, cancel, n, ledger, sleep)
     return not cancel.is_set()
 
 
 def run_scan(
     scan_id: int,
-    client: GmailClient,
+    client,  # a MailProvider; a bare Gmail client (or test double) is wrapped, so existing callers keep working
     repo: Repository,
     old: OldNumber | None,
     plan: ScanPlan,
@@ -445,15 +449,22 @@ def run_scan(
     n = _State()
     status, code, message = "completed", None, None
     try:
-        finished = _run(scan_id, client, repo, old, plan, cancel, n, sleep)
+        finished = _run(scan_id, ensure_provider(client), repo, old, plan, cancel, n, sleep)
         if cancel.is_set() and not finished:
             status = "cancelled"  # only when the stop request really cut work short
-    except ReauthRequired:
-        status, code, message = "failed", "reauth_required", describe_failure("reauth_required")
-    except (GmailApiError, ScanAborted) as exc:
-        log.warning("Scan %s failed: code=%s status=%s", scan_id, exc.code, getattr(exc, "status", None))
+    except ProviderError as exc:
+        # The provider's own code is what has always been recorded and shown (e.g. "gmail_unavailable"), with its HTTP
+        # status and reason: nothing the user sees changes.
+        code = gmail_code(exc)
+        if is_reauth_required(exc):
+            status, message = "failed", describe_failure("reauth_required")
+        else:
+            log.warning("Scan %s failed: code=%s status=%s", scan_id, code, exc.status)
+            status, message = "failed", describe_failure(code, exc.status, exc.reason)
+    except ScanAborted as exc:
+        log.warning("Scan %s failed: code=%s status=%s", scan_id, exc.code, None)
         status, code = "failed", exc.code
-        message = describe_failure(exc.code, getattr(exc, "status", None), getattr(exc, "reason", None))
+        message = describe_failure(exc.code, None, None)
     except Exception as exc:
         # Deliberately only the exception *class*: its text/traceback could contain message content.
         log.error("Scan %s failed with an internal error: %s", scan_id, type(exc).__name__)

@@ -13,7 +13,7 @@ class StartReanalysis(BaseModel):
 
 def _run(ctx: AppContext, job: Job) -> None:
     try:
-        run_job(job, ctx.scan_client(), ctx.repo, ctx.phone.load().old_number(), retry_pause=ctx.reanalysis_retry_pause)
+        run_job(job, ctx.scan_provider(), ctx.repo, ctx.phone.load().old_number(), retry_pause=ctx.reanalysis_retry_pause)
     finally:
         if job.status == "running":  # defensive: a job never stays "running" once its worker is gone
             job.status, job.error_code = "failed", "internal_error"

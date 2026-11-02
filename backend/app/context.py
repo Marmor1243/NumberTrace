@@ -9,6 +9,8 @@ from app.gmail import oauth
 from app.gmail.client import GmailClient, RateLimiter
 from app.gmail.session import GmailSession
 from app.gmail.tokens import TokenStore
+from app.mail import MailProvider
+from app.mail.gmail_provider import ensure_provider
 from app.phone.store import PhoneStore
 from app.services.reanalysis import ReanalysisJobs
 from app.services.repository import Repository
@@ -40,6 +42,14 @@ class AppContext:
     def scan_client(self) -> GmailClient:
         """Client for long scans: shares one rate limiter across worker threads (~25 requests/s)."""
         return self.gmail_client(limiter=RateLimiter(per_second=25))
+
+    def mail_provider(self, token_provider=None, **kwargs) -> MailProvider:
+        """The active mailbox behind the provider-independent interface (today: the single Gmail mailbox)."""
+        return ensure_provider(self.gmail_client(token_provider, **kwargs))
+
+    def scan_provider(self) -> MailProvider:
+        """Like `scan_client`, for long scans and re-reads: one shared rate limiter across worker threads."""
+        return ensure_provider(self.scan_client())
 
 
 def get_ctx(request: Request) -> AppContext:

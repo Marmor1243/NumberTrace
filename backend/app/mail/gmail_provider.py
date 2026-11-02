@@ -11,10 +11,9 @@ from typing import TypeVar
 
 from app.gmail.client import GmailApiError, GmailClient
 from app.gmail.messages import parse_message
-from app.gmail.oauth import OAuthError
 from app.gmail.session import ReauthRequired
 from app.mail.types import (GMAIL, ErrorCode, MailboxIdentity, MailboxRef, MailboxStats, MessagePage, MessageRef,
-                            NormalizedMessage, ProviderCapabilities, ProviderError)
+                            MailProvider, NormalizedMessage, ProviderCapabilities, ProviderError)
 
 T = TypeVar("T")
 
@@ -40,15 +39,41 @@ def map_error(exc: Exception) -> ProviderError:
         return ProviderError(_CODE_MAP.get(exc.code, ErrorCode.UNKNOWN), exc.code, exc.status, exc.reason)
     if isinstance(exc, ReauthRequired):
         return ProviderError(ErrorCode.AUTH_REQUIRED, "reauth_required")
-    if isinstance(exc, OAuthError):  # a token refresh failed while the client was asking for a token
-        return ProviderError(ErrorCode.NETWORK if exc.code == "network_error" else ErrorCode.AUTH_REQUIRED, exc.code)
-    raise exc  # anything else is a bug, not a provider condition: never disguised
+    # Anything else (including an OAuthError from a failed token refresh, which the application has always reported as an
+    # internal error) is deliberately NOT translated: a bug must never look like a provider condition.
+    raise exc
+
+
+REAUTH_CODE = "reauth_required"
+
+
+def gmail_code(err: ProviderError) -> str:
+    """The error code the application has always used for this failure (e.g. "gmail_unavailable"): exactly the code the
+    Gmail client raised, so scan failure messages and stored failure codes stay what they were."""
+    return err.provider_code or err.code.value
+
+
+def is_reauth_required(err: ProviderError) -> bool:
+    return err.provider_code == REAUTH_CODE
+
+
+def error_from_gmail_code(code: str, status: int | None = None, reason: str | None = None) -> ProviderError:
+    """Rebuilds a ProviderError from a stored/legacy Gmail code (the scan engine passes failure codes around as text)."""
+    if code == REAUTH_CODE:
+        return ProviderError(ErrorCode.AUTH_REQUIRED, REAUTH_CODE)
+    return map_error(GmailApiError(code, status, reason))
+
+
+def ensure_provider(source) -> "MailProvider":
+    """A MailProvider as is; a bare Gmail client (the production client or a test double with the same methods) is wrapped.
+    This keeps every existing caller and test working while the engine itself only knows the provider interface."""
+    return source if isinstance(source, MailProvider) else GmailProvider(source)
 
 
 def _guarded(call: Callable[[], T]) -> T:
     try:
         return call()
-    except (GmailApiError, ReauthRequired, OAuthError) as exc:
+    except (GmailApiError, ReauthRequired) as exc:
         raise map_error(exc) from exc
 
 

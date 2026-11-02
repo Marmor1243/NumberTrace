@@ -27,9 +27,8 @@ from datetime import UTC, datetime
 from app.analysis.association import classify_association
 from app.analysis.classifier import _clean_subject, analyze_email
 from app.analysis.models import EmailKind, EvidenceLevel, Finding
-from app.gmail.client import GmailApiError
-from app.gmail.messages import parse_message
-from app.gmail.session import ReauthRequired
+from app.mail import ErrorCode, MessageRef, ProviderError
+from app.mail.gmail_provider import ensure_provider, error_from_gmail_code, gmail_code, is_reauth_required
 from app.phone.numbers import OldNumber
 from app.services.repository import Repository
 from app.services.scan_service import _FATAL, describe_failure
@@ -114,13 +113,14 @@ def _fallback(rec, domain: str, name: str) -> Finding:
                    None, None, _clean_subject(rec.subject), rec.sent_at, context)
 
 
-def _read(client, message_id: str):
+def _read(source, message_id: str):
+    """Reads one stored message in full through the mail provider (a bare Gmail client is wrapped). Shared with
+    re-attribution. Returns ("ok", EmailRecord) | ("gone", None) | ("err", code); never raises for a provider condition."""
     try:
-        return "ok", parse_message(client.get_message(message_id))
-    except GmailApiError as exc:
-        return ("gone", None) if exc.code == "not_found" else ("err", exc.code)
-    except ReauthRequired:
-        return "err", "reauth_required"
+        provider = ensure_provider(source)
+        return "ok", provider.fetch_full(MessageRef(provider.mailbox, message_id)).record
+    except ProviderError as exc:
+        return ("gone", None) if exc.code is ErrorCode.NOT_FOUND else ("err", gmail_code(exc))
     except Exception as exc:  # noqa: BLE001 - never let one message end the job; log only the class
         log.warning("Re-analysis fetch failed with an internal error: %s", type(exc).__name__)
         return "err", "internal_error"
@@ -168,7 +168,7 @@ def run_job(job: Job, client, repo: Repository, old: OldNumber | None, retry_pau
                     issues[message_id] = (service_id, "read_failed", payload)
                     job.error_code = payload
                     if payload in _FATAL or payload == "reauth_required":
-                        raise GmailApiError(payload) if payload != "reauth_required" else ReauthRequired()
+                        raise error_from_gmail_code(payload)
             repo.replace_findings(updates)  # one transaction per chunk: all or nothing
 
         reached = 0
@@ -187,7 +187,7 @@ def run_job(job: Job, client, repo: Repository, old: OldNumber | None, retry_pau
                     job.failed = sum(1 for v in issues.values() if v[1] in ("read_failed", "analysis_error"))
                     job.reanalysed = job.done - len(issues)
                 if streak >= MAX_FAIL_STREAK:
-                    raise GmailApiError(job.error_code or "gmail_unavailable")
+                    raise error_from_gmail_code(job.error_code or "gmail_unavailable")
 
         # One bounded retry round (never a loop) for failures that may be transient: rate limits, network, 5xx.
         retryable = [t for t in targets if issues.get(t[1], (0, "", None))[1] == "read_failed"]
@@ -210,12 +210,10 @@ def run_job(job: Job, client, repo: Repository, old: OldNumber | None, retry_pau
             issues.setdefault(message_id, (service_id, "not_attempted", "cancelled" if job.cancel.is_set() else None))
 
         job.status = "cancelled" if job.cancel.is_set() and job.done < job.total else "completed"
-    except ReauthRequired:
-        job.status, job.error_code = "failed", "reauth_required"
-        job.error_message = describe_failure("reauth_required")
-    except GmailApiError as exc:
-        job.status, job.error_code = "failed", exc.code
-        job.error_message = describe_failure(exc.code, getattr(exc, "status", None), getattr(exc, "reason", None))
+    except ProviderError as exc:
+        code = gmail_code(exc)
+        job.status, job.error_code = "failed", code
+        job.error_message = describe_failure("reauth_required") if is_reauth_required(exc) else describe_failure(code, exc.status, exc.reason)
     except Exception as exc:  # noqa: BLE001 - class only: the text could contain message content
         log.error("Re-analysis failed with an internal error: %s", type(exc).__name__)
         job.status, job.error_code = "failed", "internal_error"
