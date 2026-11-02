@@ -11,6 +11,7 @@ from app.gmail.session import GmailSession
 from app.gmail.tokens import TokenStore
 from app.mail import MailProvider
 from app.mail.gmail_provider import ensure_provider
+from app.mail.mailboxes import MailboxRegistry
 from app.phone.store import PhoneStore
 from app.services.reanalysis import ReanalysisJobs
 from app.services.repository import Repository
@@ -42,6 +43,10 @@ class AppContext:
     def scan_client(self) -> GmailClient:
         """Client for long scans: shares one rate limiter across worker threads (~25 requests/s)."""
         return self.gmail_client(limiter=RateLimiter(per_second=25))
+
+    def mailbox_registry(self) -> MailboxRegistry:
+        """Read-only view of the configured mailboxes (today: the existing Gmail connection). No network, no secrets."""
+        return MailboxRegistry.for_tokens(self.tokens)
 
     def mail_provider(self, token_provider=None, **kwargs) -> MailProvider:
         """The active mailbox behind the provider-independent interface (today: the single Gmail mailbox)."""

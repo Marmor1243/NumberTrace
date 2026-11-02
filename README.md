@@ -29,6 +29,7 @@ A different number is never a match, and a masked ending that contradicts your n
 - uvicorn access logging is off because the OAuth callback URL contains a one-time code.
 - **Revoking access:** use *Disconnect* in the app (deletes local tokens and asks Google to revoke), or remove NumberTrace any time at <https://myaccount.google.com/permissions>.
 - **Delete local data:** Settings → *Delete scan results* (keeps services you reviewed) or *Delete everything* (all data, phone numbers, Gmail connection).
+- **Credential storage (internal, 1.0 preparation).** Gmail tokens and the phone number are stored exactly as above. A provider-neutral `SecretStore` (`backend/app/security`) is the foundation for credentials of future mailboxes: one encrypted file per secret under `backend.datamailbox-secrets`, separated by provider and an opaque mailbox id (never an email address), with "missing", "unreadable" and "unavailable" kept apart. It never stores plaintext: where no real encryption exists it refuses and reports *unavailable*. **Implemented: Windows DPAPI only.** macOS Keychain, Linux Secret Service, Android Keystore and iOS Keychain are not implemented and are not claimed. On a non-Windows system the older Gmail token file still falls back to owner-only file permissions without encryption (shown as `token_protection: file-permissions`); fixing that is a later, separate decision. `GET /api/mailboxes` lists the configured mailbox as metadata only (no tokens, no paths, no network request, read-only).
 
 ## Prerequisites (Windows 11)
 

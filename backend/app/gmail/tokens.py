@@ -36,6 +36,7 @@ class _DataBlob(ctypes.Structure):
 
 class DpapiProtector:
     name = "windows-dpapi"
+    encrypted = True
 
     def __init__(self) -> None:
         self._crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
@@ -79,6 +80,7 @@ class FilePermissionProtector:
     """Non-Windows fallback: no encryption, relies on owner-only file permissions."""
 
     name = "file-permissions"
+    encrypted = False  # flagged so newer code can tell it apart: it is NOT encryption
 
     def protect(self, data: bytes) -> bytes:
         return data

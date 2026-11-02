@@ -9,7 +9,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 
 from app import __version__
-from app.api import accounts, gmail, phone, reanalysis, scans, system
+from app.api import accounts, gmail, mailboxes, phone, reanalysis, scans, system
 from app.config import Settings, get_settings
 from app.context import AppContext
 from app.db import init_db
@@ -101,7 +101,7 @@ def create_app(settings: Settings | None = None, http: httpx.Client | None = Non
     )
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
-    for module in (system, gmail, phone, scans, reanalysis, accounts):
+    for module in (system, gmail, mailboxes, phone, scans, reanalysis, accounts):
         app.include_router(module.router)
     return app
 
