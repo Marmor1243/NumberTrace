@@ -221,6 +221,27 @@ Open **Migration** in the sidebar. It shows your accounts as a prioritised queue
 
 Each service has a status: *Not reviewed · Needs phone number update · Successfully updated · Old number not linked · Unable to verify · No longer using this account*, plus notes. Decisions are saved in SQLite and **survive rescans and restarts**. You can add services manually and remove wrong ones (removed services stay hidden after rescans; restore any time). "Open account settings" appears only for a few hand-verified official pages (`backend/app/services/known_services.py`); NumberTrace never guesses URLs and never changes anything on a third-party service. Changing your old number removes number-dependent matches and marks the rest for re-checking; your decisions are kept.
 
+## Backups (preparation for 1.0 database changes)
+
+Before any future change to the database structure, take a backup. The tool never chooses a folder for you and never touches your data on its own; nothing in the app calls it yet.
+
+```powershell
+nt stop                                   # recommended: a stopped app cannot change files while they are copied
+backend\.venv\Scripts\python.exe -m app.backup create --data-dir backend\.data --backup-dir "$env:USERPROFILE\NumberTrace-backups"
+backend\.venv\Scripts\python.exe -m app.backup verify "$env:USERPROFILE\NumberTrace-backups\numbertrace-backup-<timestamp>-<id>"
+```
+
+- **What is saved:** a consistent copy of the database made with SQLite's own backup function (safe even while the app runs, and in WAL mode), plus `tokens.bin`, `phone.bin` and `mailbox-secrets\` copied **byte for byte, never decrypted**. The manifest holds only file names, sizes, hashes and row counts, no content.
+- **What is refused:** a missing or corrupted database, a scan that is actively running, a backup folder inside the data folder or inside a Git work tree, an existing backup folder (nothing is ever overwritten), and a backup during which an encrypted file keeps changing. A backup is built as `...partial` and renamed only when complete, so an interrupted run never leaves something that looks like a backup.
+- **Keep backups private:** they contain your encrypted credentials and your email-derived evidence. Keep them under your own user profile (not in the repository, not in a shared or cloud-synced folder you do not control). On Windows, access rights are inherited from the parent folder; the tool cannot tighten them for you.
+- **Restoring** (the tool restores into a NEW, empty folder and never overwrites the current data):
+  1. `nt stop`
+  2. `python -m app.backup verify <backup folder>` must say OK
+  3. `python -m app.backup restore <backup folder> --target backend\.data-restored`
+  4. rename `backend\.data` to `backend\.data-before-restore` and `backend\.data-restored` to `backend\.data`
+  5. `nt start`; keep the old folder until you are sure everything is right.
+- Encrypted files only work for the Windows user that created them (DPAPI): restore on the same Windows account.
+
 ## Upgrading
 
 Start the app as usual. On first start the database is **migrated automatically** after a backup copy is saved next to it (`numbertrace.db.bak-v0` / `.bak-v2`). Nothing is deleted: scan history, tokens, phone number, services, statuses and notes carry over. v0.3 adds coverage columns to the scan history (older scans show what they recorded) and a retry list.
