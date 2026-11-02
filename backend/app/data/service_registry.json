@@ -1,0 +1,101 @@
+{
+  "_comment": "Category registry. Add a service by listing its registrable domain under a category; no code changes needed. 'importance' is how much it matters that the phone number is correct there, independent of any phone evidence found in emails.",
+  "categories": {
+    "email":        {"label": "Email / primary account", "importance": "critical", "why": "Your email account is the recovery address for most other accounts"},
+    "banking":      {"label": "Banking", "importance": "critical", "why": "Banks use your number for transaction approval and fraud alerts"},
+    "payment":      {"label": "Payments", "importance": "critical", "why": "Payment accounts send security codes and fraud alerts to your number"},
+    "identity":     {"label": "Identity / authentication", "importance": "critical", "why": "Identity and password services can unlock or recover many other accounts"},
+    "telecom":      {"label": "Mobile / telecom provider", "importance": "high", "why": "Your provider account is tied to the phone number itself"},
+    "messaging":    {"label": "Messaging", "importance": "high", "why": "Messaging accounts are tied to your phone number; losing it can lock you out"},
+    "social":       {"label": "Social media", "importance": "high", "why": "Social accounts use your number for login codes and recovery"},
+    "shopping":     {"label": "Shopping / marketplace", "importance": "high", "why": "Shopping accounts hold payment methods and use SMS verification or recovery"},
+    "work":         {"label": "Work / developer", "importance": "high", "why": "Work accounts often use SMS for two-factor sign-in"},
+    "gaming":       {"label": "Gaming", "importance": "medium", "why": "Gaming accounts can hold purchases and use SMS guard codes"},
+    "subscription": {"label": "Subscription / streaming", "importance": "medium", "why": "Subscriptions are regularly used and may send verification codes"}
+  },
+  "services": {
+    "email": {
+      "google.com": {"name": "Google", "guide": "google"},
+      "gmail.com": {"name": "Google", "guide": "google"},
+      "microsoft.com": {"name": "Microsoft", "guide": "microsoft"},
+      "live.com": {"name": "Microsoft", "guide": "microsoft"},
+      "outlook.com": {"name": "Microsoft", "guide": "microsoft"},
+      "apple.com": {"name": "Apple", "guide": "apple"},
+      "icloud.com": {"name": "Apple", "guide": "apple"},
+      "yahoo.com": {"name": "Yahoo"},
+      "gmx.net": {"name": "GMX"},
+      "gmx.de": {"name": "GMX"},
+      "web.de": {"name": "WEB.DE"},
+      "t-online.de": {"name": "T-Online"},
+      "proton.me": {"name": "Proton"},
+      "protonmail.com": {"name": "Proton"},
+      "posteo.de": {"name": "Posteo"},
+      "mailbox.org": {"name": "mailbox.org"}
+    },
+    "banking": {
+      "sparkasse.de": {"name": "Sparkasse"}, "deutsche-bank.de": {"name": "Deutsche Bank"}, "commerzbank.de": {"name": "Commerzbank"},
+      "ing.de": {"name": "ING"}, "dkb.de": {"name": "DKB"}, "n26.com": {"name": "N26"}, "comdirect.de": {"name": "comdirect"},
+      "postbank.de": {"name": "Postbank"}, "volksbank.de": {"name": "Volksbank"}, "vr.de": {"name": "Volksbanken Raiffeisenbanken"},
+      "consorsbank.de": {"name": "Consorsbank"}, "hypovereinsbank.de": {"name": "HypoVereinsbank"}, "targobank.de": {"name": "TARGOBANK"},
+      "revolut.com": {"name": "Revolut"}, "wise.com": {"name": "Wise"}, "trade-republic.com": {"name": "Trade Republic"},
+      "traderepublic.com": {"name": "Trade Republic"}, "scalable.capital": {"name": "Scalable Capital"}
+    },
+    "payment": {
+      "paypal.com": {"name": "PayPal", "guide": "paypal"},
+      "paypal.de": {"name": "PayPal", "guide": "paypal"},
+      "klarna.com": {"name": "Klarna"},
+      "stripe.com": {"name": "Stripe"},
+      "visa.com": {"name": "Visa"},
+      "mastercard.com": {"name": "Mastercard"},
+      "americanexpress.com": {"name": "American Express"}
+    },
+    "identity": {
+      "okta.com": {"name": "Okta"}, "auth0.com": {"name": "Auth0"}, "1password.com": {"name": "1Password"},
+      "lastpass.com": {"name": "LastPass"}, "bitwarden.com": {"name": "Bitwarden"}, "authy.com": {"name": "Authy"}
+    },
+    "telecom": {
+      "telekom.de": {"name": "Telekom"}, "vodafone.de": {"name": "Vodafone"}, "o2online.de": {"name": "O2"},
+      "1und1.de": {"name": "1&1"}, "congstar.de": {"name": "congstar"}, "aldi-talk.de": {"name": "ALDI TALK"}
+    },
+    "messaging": {
+      "whatsapp.com": {"name": "WhatsApp", "guide": "whatsapp"},
+      "telegram.org": {"name": "Telegram"},
+      "signal.org": {"name": "Signal"},
+      "discord.com": {"name": "Discord", "guide": "discord"},
+      "viber.com": {"name": "Viber"}
+    },
+    "social": {
+      "instagram.com": {"name": "Instagram", "guide": "instagram"},
+      "facebook.com": {"name": "Facebook", "guide": "instagram"},
+      "facebookmail.com": {"name": "Facebook", "guide": "instagram"},
+      "meta.com": {"name": "Meta", "guide": "instagram"},
+      "tiktok.com": {"name": "TikTok", "guide": "tiktok"},
+      "x.com": {"name": "X"}, "twitter.com": {"name": "X"},
+      "linkedin.com": {"name": "LinkedIn"}, "snapchat.com": {"name": "Snapchat"}
+    },
+    "shopping": {
+      "amazon.com": {"name": "Amazon", "guide": "amazon"},
+      "amazon.de": {"name": "Amazon", "guide": "amazon"},
+      "ebay.com": {"name": "eBay"}, "ebay.de": {"name": "eBay"},
+      "kleinanzeigen.de": {"name": "Kleinanzeigen", "guide": "kleinanzeigen"},
+      "zalando.de": {"name": "Zalando"}, "otto.de": {"name": "OTTO"}, "aliexpress.com": {"name": "AliExpress"}
+    },
+    "work": {
+      "github.com": {"name": "GitHub", "guide": "github"},
+      "gitlab.com": {"name": "GitLab"}, "slack.com": {"name": "Slack"}, "atlassian.com": {"name": "Atlassian"},
+      "notion.so": {"name": "Notion"}, "zoom.us": {"name": "Zoom"}, "dropbox.com": {"name": "Dropbox"}
+    },
+    "gaming": {
+      "steampowered.com": {"name": "Steam", "guide": "steam"},
+      "steamcommunity.com": {"name": "Steam", "guide": "steam"},
+      "epicgames.com": {"name": "Epic Games"}, "ea.com": {"name": "EA"}, "ubisoft.com": {"name": "Ubisoft"},
+      "playstation.com": {"name": "PlayStation"}, "xbox.com": {"name": "Xbox"}, "nintendo.com": {"name": "Nintendo"},
+      "blizzard.com": {"name": "Blizzard"}, "battle.net": {"name": "Battle.net"}, "gog.com": {"name": "GOG"},
+      "cdkeys.com": {"name": "CDKeys"}
+    },
+    "subscription": {
+      "netflix.com": {"name": "Netflix"}, "spotify.com": {"name": "Spotify"}, "disneyplus.com": {"name": "Disney+"},
+      "dazn.com": {"name": "DAZN"}, "audible.com": {"name": "Audible"}, "adobe.com": {"name": "Adobe"}
+    }
+  }
+}

@@ -1,0 +1,47 @@
+# Secrets, tokens, personal data - never commit
+.env
+.env.*
+!.env.example
+backend/secrets/*
+!backend/secrets/.gitkeep
+backend/.data/
+*.db
+*.sqlite*
+tokens.bin
+client_secret*.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.bak*
+
+# Launcher state and logs (scripts/nt.ps1)
+.nt/
+
+# Additional credentials and authentication files
+*credentials*.json
+*token*.json
+*.pem
+*.key
+
+# Database sidecar files and logs
+*.db-*
+*.db.*
+*.log
+
+# Local Claude Code configuration
+.claude/

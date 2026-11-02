@@ -1,0 +1,237 @@
+{
+  "_comment": "Structured migration guidance. Rules: URLs must be the vendor's own https pages. A guide with verified=false carries NO URLs at all. 'settings_url' is only for pages a human confirmed in a browser; 'help_url' is an official help article located on the vendor's own domain. Steps summarize the vendor's help article; menu names can differ by country, app version or account type. NumberTrace never signs in, never changes anything and never asks for passwords or codes.",
+  "verification_note": "Help articles and steps were located via searches restricted to each vendor's own domain on 2026-10-31 and summarized; settings pages marked below were hand-verified earlier. Re-check before relying on exact menu names.",
+  "guides": {
+    "google": {
+      "name": "Google", "verified": true, "verified_on": "2026-10-31",
+      "official_domains": ["google.com"],
+      "settings_url": "https://myaccount.google.com/phone",
+      "help_url": "https://support.google.com/accounts/answer/3463280",
+      "where": "Google Account > Personal info > Phone (and Security > How you sign in to Google > Recovery phone)",
+      "steps": [
+        "Open your Google Account and go to Personal info, then Phone.",
+        "Select the old number and choose Update number (or add the new number and remove the old one).",
+        "Also check Security > 'How you sign in to Google' for a recovery phone and 2-Step Verification phone, and update those.",
+        "Confirm any verification code Google sends to the new number."
+      ],
+      "security": [
+        "Changes to a recovery phone can take up to 7 days to take effect.",
+        "Removing a number in one place does not remove it everywhere it is used; check each place.",
+        "Create backup codes first if the old number is your only way to get 2-Step Verification codes."
+      ]
+    },
+    "apple": {
+      "name": "Apple", "verified": true, "verified_on": "2026-10-31",
+      "official_domains": ["apple.com"],
+      "settings_url": "https://account.apple.com/",
+      "help_url": "https://support.apple.com/en-us/122621",
+      "where": "Apple Account > Sign-In and Security > Two-Factor Authentication > Trusted phone numbers (iPhone/iPad: Settings > your name > Sign-In & Security)",
+      "steps": [
+        "Add the new number as a trusted phone number first (iPhone: Settings > your name > Sign-In & Security > Two-Factor Authentication, or on the web at account.apple.com).",
+        "Verify it with the code Apple sends.",
+        "Then remove the old trusted number. You cannot remove your only trusted number.",
+        "If your Apple Account is signed in with a phone number, changing that primary number is a separate procedure; follow Apple's article and do it from a trusted device."
+      ],
+      "security": [
+        "Apple recommends keeping more than one trusted number, ideally one that is not on your iPhone."
+      ]
+    },
+    "microsoft": {
+      "name": "Microsoft", "verified": true, "verified_on": "2026-10-31",
+      "official_domains": ["microsoft.com"],
+      "settings_url": "https://account.microsoft.com/security",
+      "help_url": "https://support.microsoft.com/en-us/accounts-billing/manage/microsoft-account-security-info-verification-codes",
+      "where": "account.microsoft.com > Security > Manage how I sign in / Security info",
+      "steps": [
+        "Open Security and choose Manage how I sign in (security info).",
+        "Add the new phone number as a way to verify; Microsoft sends a code to confirm it.",
+        "Remove the old number. If it is your primary alias, extra steps apply.",
+        "The phone option does not always appear; you may see other methods such as the Authenticator app."
+      ],
+      "security": [
+        "Do not change all of your security info at once: your account may be restricted for 30 days.",
+        "Add the new number before removing the old one."
+      ]
+    },
+    "whatsapp": {
+      "name": "WhatsApp", "verified": true, "verified_on": "2026-10-31",
+      "official_domains": ["whatsapp.com"],
+      "settings_url": null,
+      "help_url": "https://faq.whatsapp.com/android/account-and-profile/how-to-change-your-phone-number/",
+      "where": "In the app: Settings > Account > Change number (on your primary phone)",
+      "steps": [
+        "Insert the SIM with the new number and make sure it can receive an SMS or call.",
+        "In WhatsApp open Settings > Account > Change number and follow the prompts (old number, then new number, in international format).",
+        "Verify the new number when WhatsApp asks."
+      ],
+      "security": [
+        "Use the in-app Change number feature while the old number still works. Losing access to the old number without using it can mean permanently losing the account.",
+        "The option is not available on linked devices (WhatsApp Web/desktop); do it on the primary phone.",
+        "Cloud backups are tied to the number they were made with."
+      ]
+    },
+    "paypal": {
+      "name": "PayPal", "verified": true, "verified_on": "2026-10-31",
+      "official_domains": ["paypal.com"],
+      "settings_url": "https://www.paypal.com/myaccount/settings/",
+      "help_url": "https://www.paypal.com/us/cshelp/article/how-do-i-add-and-confirm-change-or-remove-a-phone-number-on-my-paypal-account-help265",
+      "where": "PayPal > Settings > Phone numbers (app: profile icon > Account info > Phone numbers)",
+      "steps": [
+        "Open Settings and find the Phone numbers section (app: profile icon > Account info > Phone numbers).",
+        "Add the new number and confirm it with the code PayPal sends.",
+        "Make the new number your primary number, then remove the old one (removal needs at least two numbers on the account).",
+        "If you use two-step verification, make sure the code will go to the new number before you retire the old one."
+      ],
+      "security": [
+        "Update the number before you lose the old one: login codes for two-step verification go to the number on file.",
+        "Menu names can differ between PayPal's country sites."
+      ]
+    },
+    "amazon": {
+      "name": "Amazon", "verified": true, "verified_on": "2026-10-31",
+      "official_domains": ["amazon.com", "amazon.de"],
+      "settings_url": null,
+      "help_url": "https://www.amazon.com/gp/help/customer/display.html?nodeId=G3JHAKLM2QKM6NXS",
+      "where": "Your Account > Login & security (and its Two-Step Verification settings)",
+      "steps": [
+        "Open Your Account > Login & security.",
+        "Choose Edit next to the mobile phone number and follow the prompts.",
+        "If you use Two-Step Verification, open its settings on the same page and use Change next to the phone number.",
+        "Save changes and confirm with the code Amazon sends."
+      ],
+      "security": [
+        "A mobile number can be linked to only one Amazon account.",
+        "Accounts created with a phone number (mobile number accounts) need the phone to sign in."
+      ]
+    },
+    "instagram": {
+      "name": "Instagram / Meta", "verified": true, "verified_on": "2026-10-31",
+      "official_domains": ["instagram.com", "facebook.com", "meta.com"],
+      "settings_url": null,
+      "help_url": "https://help.instagram.com/518634935458671/",
+      "where": "In the app: profile settings / Accounts Center (Meta Account), and Security > Two-factor authentication for the SMS number",
+      "steps": [
+        "Open your Instagram settings (Accounts Center / Meta Account, depending on your account) and update the phone number in your contact info.",
+        "For the two-factor SMS number, follow Instagram's article 'How to change your phone number for 2FA'.",
+        "Confirm the new number with the code you receive.",
+        "You can remove a confirmed number only if another confirmed number or email remains."
+      ],
+      "security": [
+        "Menu names vary: Instagram is moving people to Meta Accounts.",
+        "Add the new number before removing the old one."
+      ]
+    },
+    "tiktok": {
+      "name": "TikTok", "verified": true, "verified_on": "2026-10-31",
+      "official_domains": ["tiktok.com"],
+      "settings_url": null,
+      "help_url": "https://support.tiktok.com/en/log-in-troubleshoot/log-in/email-and-phone-number",
+      "where": "In the app: Profile > Menu > Settings and privacy > Account > Account information > Phone number",
+      "steps": [
+        "In the app open Profile > Menu > Settings and privacy > Account > Account information.",
+        "Tap Phone number and choose Change phone.",
+        "Enter the new number and the verification code TikTok sends.",
+        "If the number is your only login method, add a backup login (email or social) first."
+      ],
+      "security": [
+        "Only one phone number can be linked to an account.",
+        "If two-step verification is on, TikTok may require turning it off before unlinking the number."
+      ]
+    },
+    "discord": {
+      "name": "Discord", "verified": true, "verified_on": "2026-10-31",
+      "official_domains": ["discord.com"],
+      "settings_url": null,
+      "help_url": "https://support.discord.com/hc/en-us/articles/4413460214807-How-to-Remove-a-Phone-Number-From-a-Discord-Account",
+      "where": "User Settings > My Account > Phone Number",
+      "steps": [
+        "Open User Settings > My Account.",
+        "Remove the old phone number (desktop/browser: Remove; mobile: Account > Phone > Remove Phone Number). Discord may ask for your password.",
+        "Add the new number and enter the 6-digit code Discord sends.",
+        "If Discord says the number is already in use, it is attached to another account; remove it there first."
+      ],
+      "security": [
+        "Only one number can be connected to an account at a time, and there is a waiting period before a removed number can be reused.",
+        "If you use SMS for multi-factor authentication, set up another method before removing the number."
+      ]
+    },
+    "github": {
+      "name": "GitHub", "verified": true, "verified_on": "2026-10-31",
+      "official_domains": ["github.com"],
+      "settings_url": "https://github.com/settings/security",
+      "help_url": "https://docs.github.com/en/authentication/securing-your-account-with-two-factor-authentication-2fa/changing-your-two-factor-authentication-method",
+      "where": "Settings > Password and authentication > Two-factor methods (SMS)",
+      "steps": [
+        "Open Settings > Password and authentication.",
+        "Under Two-factor methods, edit the SMS method.",
+        "Enter the new number and the code GitHub texts to it, then save. This does not require turning 2FA off.",
+        "Consider registering a passkey, security key or authenticator app as well."
+      ],
+      "security": [
+        "GitHub no longer supports a separate fallback SMS number; register several authentication methods instead.",
+        "Keep your recovery codes: GitHub Support cannot restore access if you lose all 2FA credentials."
+      ]
+    },
+    "steam": {
+      "name": "Steam", "verified": true, "verified_on": "2026-10-31",
+      "official_domains": ["steampowered.com"],
+      "settings_url": null,
+      "help_url": "https://help.steampowered.com/en/wizard/HelpWithSteamIssue?issueid=403",
+      "where": "Steam Support > 'My mobile number is out of date' (Steam Support re-verifies account ownership)",
+      "steps": [
+        "Open Steam Support and choose 'My mobile number is out of date' (sign in to Steam's own site for personalised options).",
+        "Follow the form to remove the old number; Steam Support must re-verify that you own the account.",
+        "Afterwards add the new number under your account details and verify it."
+      ],
+      "security": [
+        "Steam does not let you simply swap a phone number in the account settings.",
+        "If you also use the Steam Guard Mobile Authenticator, keep it working while you change the number."
+      ]
+    },
+    "kleinanzeigen": {
+      "name": "Kleinanzeigen", "verified": true, "verified_on": "2026-10-31",
+      "official_domains": ["kleinanzeigen.de"],
+      "settings_url": null,
+      "help_url": "https://hilfe.kleinanzeigen.de/hc/de/articles/17125807841180-Wie-kann-ich-meine-Kontaktdaten-wie-Telefonnummer-Name-oder-Anschrift-%C3%A4ndern",
+      "where": "Meins > Einstellungen > Kontoeinstellung (Website and app)",
+      "steps": [
+        "Open 'Meins' > 'Einstellungen' > 'Kontoeinstellung'.",
+        "Change the verified phone number and confirm the new number with the SMS code.",
+        "Remove the old number from any existing ads via 'bearbeiten' if it is still shown there."
+      ],
+      "security": [
+        "If you can no longer receive the SMS code on the old number, contact Kleinanzeigen via 'Anfrage einreichen' (reason: login problems) and name the number currently on file."
+      ]
+    },
+    "generic_banking": {
+      "name": "Bank or financial service", "verified": false, "verified_on": null,
+      "official_domains": [], "settings_url": null, "help_url": null,
+      "where": "Usually in your online banking or banking app under Settings / Profile / Security / Contact data. Menu names differ per bank.",
+      "steps": [
+        "Open your bank's official website or app yourself (type the address or use your own bookmark).",
+        "Look for Contact data, Profile, Security or Authentication (TAN / app approval) settings.",
+        "Update the mobile number used for SMS codes and alerts. Some banks require an app approval, a letter, a branch visit or a call to change it.",
+        "Check which number receives TAN/approval codes before you give up the old number."
+      ],
+      "security": [
+        "Banks never ask you to send passwords, PINs or TANs by email or chat.",
+        "Change bank phone numbers while the old number still works."
+      ]
+    },
+    "generic": {
+      "name": "Other service", "verified": false, "verified_on": null,
+      "official_domains": [], "settings_url": null, "help_url": null,
+      "where": "Usually under Account / Profile / Security / Login & security / Two-factor authentication. Menu names differ per service.",
+      "steps": [
+        "Open the service yourself (type the address or use your own bookmark) and sign in.",
+        "Look for Account, Profile, Security, Login & security or Two-factor settings.",
+        "Check whether your old number is listed there. If it is, add the new number and verify it with the code the service sends.",
+        "Remove the old number afterwards and confirm the service still lets you sign in."
+      ],
+      "security": [
+        "Add the new number before removing the old one.",
+        "Never enter passwords or codes anywhere except the service's own site or app."
+      ]
+    }
+  }
+}
