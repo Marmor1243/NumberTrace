@@ -242,6 +242,20 @@ backend\.venv\Scripts\python.exe -m app.backup verify "$env:USERPROFILE\NumberTr
   5. `nt start`; keep the old folder until you are sure everything is right.
 - Encrypted files only work for the Windows user that created them (DPAPI): restore on the same Windows account.
 
+## Mailbox-aware database (schema 8): prepared, NOT active
+
+The code for a database that can hold several mailboxes is implemented and tested, but **your installation stays on schema 7**. Normal startup never migrates to schema 8, on any database: the production target (`LATEST_VERSION`) is still 7, and schema 8 can only be reached through `init_db(path, target_version=8)`, which refuses unless the environment variable `NUMBERTRACE_ALLOW_SCHEMA8_MIGRATION=disposable-database-only` is set **and** the file is outside the application's data folder.
+
+- **What it changes (when it is eventually authorized):** a `mailboxes` table (your existing Gmail becomes `gmail/default`), `mailbox_id` on services, findings and scans, and "one service per vendor **per mailbox**". Your service ids, statuses, notes, priorities, confirmations, feedback, evidence and scan history are carried over unchanged, and existing Gmail message ids stay exactly as they are.
+- **Separate mailboxes stay separate:** the same vendor in two mailboxes is two records. Vendor groups, status and priority changes, Quick Review, Undo, re-attribution and cleanup only ever act inside one mailbox. Nothing is merged automatically.
+- **Rehearse on a copy first.** The rehearsal tool never touches its source, never overwrites files and writes a report with counts only:
+
+```powershell
+backend\.venv\Scripts\python.exe -m app.rehearsal --source <a COPY of the database, e.g. from a verified backup> --report "$env:USERPROFILE\NumberTrace-backups\rehearsal-report.json" --rollback-drill
+```
+
+It refuses a source inside the data folder, a source with a pending journal, anything that is not a clean schema 7, and an existing output file. Take a verified backup first (see Backups above).
+
 ## Upgrading
 
 Start the app as usual. On first start the database is **migrated automatically** after a backup copy is saved next to it (`numbertrace.db.bak-v0` / `.bak-v2`). Nothing is deleted: scan history, tokens, phone number, services, statuses and notes carry over. v0.3 adds coverage columns to the scan history (older scans show what they recorded) and a retry list.

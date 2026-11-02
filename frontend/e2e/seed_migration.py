@@ -1,4 +1,5 @@
 """Seeds a small SYNTHETIC database for e2e/migration.e2e.mjs. Refuses to write inside the real data folder (backend/.data)."""
+import os
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -16,7 +17,7 @@ target.mkdir(parents=True, exist_ok=True)
 db = target / "numbertrace.db"
 if db.exists():
     db.unlink()
-init_db(db)
+init_db(db, target_version=int(os.environ.get("E2E_SCHEMA", "7")))  # E2E_SCHEMA=8: a disposable schema-8 database (opt-in)
 repo = Repository(db)
 sid = repo.create_scan("deep", "all", 10, True)
 repo.finish_scan(sid, "completed")

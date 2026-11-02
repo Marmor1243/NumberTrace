@@ -5,6 +5,7 @@ v1 = the original v0.1 schema. v2 = v0.2: persistent services + migration tracki
 the old `accounts`/`evidence` tables are kept as a read-only archive.
 """
 
+import os
 import shutil
 import sqlite3
 from collections.abc import Iterator
@@ -238,15 +239,67 @@ def _m7(conn: sqlite3.Connection) -> None:
 
 
 MIGRATIONS = [_m1, _m2, _m3, _m4, _m5, _m6, _m7]
-LATEST_VERSION = len(MIGRATIONS)
+LATEST_VERSION = len(MIGRATIONS)  # what normal startup migrates to. Deliberately still 7: see the schema 8 gate below.
 
 
-def init_db(path: Path) -> None:
+def _m8(conn: sqlite3.Connection) -> None:
+    """v8 (NumberTrace 1.0): mailbox-aware services, findings and scans. GATED, see `init_db` and `app.db_schema8`."""
+    from app import db_schema8
+
+    db_schema8.check_preconditions(conn)
+    db_schema8.apply_schema8(conn)
+
+
+FUTURE_MIGRATIONS = [_m8]  # implemented and tested, but NOT part of normal startup
+SCHEMA8_VERSION = LATEST_VERSION + 1
+SCHEMA8_GATE_ENV = "NUMBERTRACE_ALLOW_SCHEMA8_MIGRATION"
+SCHEMA8_GATE_VALUE = "disposable-database-only"
+
+
+class Schema8NotAuthorized(Exception):
+    """Raised instead of migrating when the schema 8 opt-in is missing or the database is in the application's real data folder."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def _real_data_folders() -> list[Path]:
+    from app.config import BACKEND_DIR, get_settings
+
+    folders = [BACKEND_DIR / ".data"]
+    try:
+        folders.append(get_settings().data_dir)
+    except Exception:  # noqa: BLE001 - an unreadable configuration must never weaken the gate
+        pass
+    return [f.resolve() for f in folders]
+
+
+def _authorize_schema8(path: Path) -> None:
+    """Two independent conditions, both required: an explicit opt-in in the environment, AND a file that is not inside the real data
+    folder (the default one or the configured one). Normal startup passes neither, so it can never reach schema 8."""
+    if os.environ.get(SCHEMA8_GATE_ENV) != SCHEMA8_GATE_VALUE:
+        raise Schema8NotAuthorized("schema8_not_enabled")
+    resolved = Path(path).resolve()
+    if any(folder == resolved or folder in resolved.parents for folder in _real_data_folders()):
+        raise Schema8NotAuthorized("real_data_folder_refused")
+
+
+def init_db(path: Path, *, target_version: int = LATEST_VERSION) -> None:
+    """Creates or upgrades the database to `target_version` (default: the current production version, 7).
+
+    `target_version=8` exists for rehearsals on DISPOSABLE databases only and is refused unless the opt-in environment variable is
+    set and `path` is outside the application's data folder. A database that is already at (or above) the target is left alone."""
+    if target_version not in (LATEST_VERSION, SCHEMA8_VERSION):
+        raise ValueError("unsupported target schema version")
+    if target_version > LATEST_VERSION:
+        _authorize_schema8(path)
+    migrations = MIGRATIONS + FUTURE_MIGRATIONS[: target_version - LATEST_VERSION]
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path, timeout=10, isolation_level=None)
     try:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-        if version >= LATEST_VERSION:
+        if version >= target_version:
             return
         has_data = conn.execute("SELECT 1 FROM sqlite_master WHERE name='scans'").fetchone() is not None
         if has_data:  # never touch real data without a restore point
@@ -255,7 +308,7 @@ def init_db(path: Path) -> None:
             if not backup.exists():
                 shutil.copy2(path, backup)
             conn = sqlite3.connect(path, timeout=10, isolation_level=None)
-        for number, migrate in enumerate(MIGRATIONS, start=1):
+        for number, migrate in enumerate(migrations, start=1):
             if version < number:
                 conn.execute("BEGIN")
                 try:

@@ -16,7 +16,7 @@ from app.analysis.classifier import analyze_email, build_meta
 from app.analysis.domains import parse_sender_ex
 from app.phone.numbers import OldNumber
 from app.services.reanalysis import _fallback, _read
-from app.services.repository import Repository
+from app.services.repository import MailboxNotSupported, Repository
 
 MAX_MESSAGES = 60  # a re-attribution is a small, interactive check, not a scan
 
@@ -52,6 +52,9 @@ def build_plan(repo: Repository, client, old: OldNumber | None, service_id: int)
     svc = repo.get_service(service_id)
     if svc is None:
         raise NotFound()
+    mailbox_id = svc.get("mailbox_id", 1)
+    if mailbox_id != 1:  # messages are re-read through the legacy Gmail provider only; other mailboxes have none yet
+        raise MailboxNotSupported()
     evidence = svc["evidence"]
     items, moves = [], []
     counts = {"moves": 0, "stays": 0, "unresolved": 0, "unreadable": 0}
@@ -78,7 +81,7 @@ def build_plan(repo: Repository, client, old: OldNumber | None, service_id: int)
                 counts["moves"] += 1
         items.append(item)
 
-    by_domain = {s["domain"]: s for s in repo.list_services(include_dismissed=True)}
+    by_domain = {s["domain"]: s for s in repo.list_services(include_dismissed=True, mailbox_id=mailbox_id)}  # this mailbox's services only
     targets, conflicts = [], []
     src_decisions = _decisions(svc)
     for domain in dict.fromkeys(f.domain for f in moves):

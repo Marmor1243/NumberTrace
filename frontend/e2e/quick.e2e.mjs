@@ -111,11 +111,14 @@ for (const [name, w, h] of [["desktop", 1440, 900], ["mobile", 390, 844]]) {
   await notes.fill(""); await notes.blur();
 
   // 5. undo with the keyboard restores the LAST action only
+  const target = Number(new URL(page.url()).searchParams.get("account"));
   await page.keyboard.press("n");
-  const lastId = (await accounts()).find((a) => a.service_name === afterS || a.service_name === here)?.id;
-  await settled(async () => (await page.getByTestId("quick-toast").count()) > 0);
+  // wait for THIS save to finish (the selection moved on and the status is stored); an older toast must not be mistaken for it, and
+  // pressing U while a save is running is ignored by design
+  await settled(async () => Number(new URL(page.url()).searchParams.get("account")) !== target && !PENDING.includes((await byId(target)).migration_status));
   await page.keyboard.press("u");
-  check(`${tag}: U undoes the last quick action`, await settled(async () => (await page.getByTestId("quick-undo").count()) === 0), "toast still shows Undo");
+  check(`${tag}: U undoes the last quick action`, await settled(async () => PENDING.includes((await byId(target)).migration_status)), "the account is still marked as done");
+  const lastId = target;
   check(`${tag}: earlier completed accounts stay done`, (await accounts()).filter((a) => worked.includes(a.id) && a.migration_status === "not_linked").length === 10);
   void lastId;
   check(`${tag}: no horizontal overflow after the session`, (await mainOverflow()) <= 1);

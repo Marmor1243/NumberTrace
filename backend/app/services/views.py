@@ -104,10 +104,13 @@ def annotate(service: dict) -> dict:
 
 
 def group_key(s: dict) -> str:
-    """Services that are the same vendor in the registry (paypal.com + paypal.de, google.com + gmail.com) share a key.
+    """Services that are the same vendor in the registry (paypal.com + paypal.de, google.com + gmail.com) share a key, INSIDE one
+    mailbox: the key starts with the mailbox, so a group, and everything applied to a group (status, priority, undo), can never reach
+    a service of another mailbox. A schema-7 service has no mailbox_id; it belongs to the legacy mailbox (1).
     Unknown services never group: grouping is only ever done on registry knowledge, never on guesses."""
     known = lookup(s["domain"])
-    return f"vendor:{known.name.lower()}" if known else f"domain:{s['domain']}"
+    vendor = f"vendor:{known.name.lower()}" if known else f"domain:{s['domain']}"
+    return f"mailbox:{s.get('mailbox_id', 1)}|{vendor}"
 
 
 def assign_groups(services: list[dict]) -> None:

@@ -229,3 +229,20 @@ def test_reanalysis_and_reattribution_work_with_a_plain_provider():
         assert not [r for r in provider.requests if r.startswith("headers")]  # re-analysis reads full messages only
     out = m2.attribution(lambda: m2.Logged([]), False)  # unreadable messages are reported, not guessed
     assert out["result"]["unreadable"] == 3 and out["result"]["moves"] == 0 and out["result"]["requires_confirmation"] is False
+
+
+# --- the same Gmail behaviour on a schema-8 (mailbox-aware) database ---------------------------------------------------------------
+@pytest.fixture(scope="module")
+def now_schema8():
+    """Every scenario replayed on disposable databases created at schema 8 (explicit opt-in; temporary folders only)."""
+    from app.db import SCHEMA8_GATE_ENV, SCHEMA8_GATE_VALUE
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv(SCHEMA8_GATE_ENV, SCHEMA8_GATE_VALUE)
+        mp.setattr(m2, "TARGET", 8)
+        yield m2.normalised(m2.run_all())
+
+
+@pytest.mark.parametrize("group,name", _ids(), ids=[f"{g}.{n}" for g, n in _ids()])
+def test_schema8_produces_the_identical_gmail_results_as_the_pre_refactor_baseline(now_schema8, group, name):
+    assert first_difference(GOLDEN[group][name], now_schema8[group][name], f"{group}.{name}@schema8") is None

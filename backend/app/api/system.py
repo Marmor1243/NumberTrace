@@ -2,7 +2,6 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from app import __version__
-from app.db import LATEST_VERSION
 from app.api.scans import MESSAGE_LIMIT_KEY, SAMPLE_SIZE_KEY, message_limit, sample_size, scan_view
 from app.context import AppContext, get_ctx
 from app.gmail import oauth
@@ -17,9 +16,9 @@ COVERAGE = {
 
 
 @router.get("/health")
-def health():
+def health(ctx: AppContext = Depends(get_ctx)):
     # `version` is the application release; `schema_version` is the SQLite migration level (they change independently).
-    return {"status": "ok", "version": __version__, "schema_version": LATEST_VERSION}
+    return {"status": "ok", "version": __version__, "schema_version": ctx.repo.schema_version()}
 
 
 class SettingsUpdate(BaseModel):

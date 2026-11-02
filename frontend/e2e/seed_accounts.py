@@ -5,6 +5,7 @@ Usage: python seed_accounts.py <empty target folder>
 Refuses to write inside the real data folder (backend/.data) so a typo can never touch real migration progress.
 """
 
+import os
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -24,7 +25,7 @@ target.mkdir(parents=True, exist_ok=True)
 db = target / "numbertrace.db"
 if db.exists():
     db.unlink()
-init_db(db)
+init_db(db, target_version=int(os.environ.get("E2E_SCHEMA", "7")))  # E2E_SCHEMA=8: a disposable schema-8 database (opt-in)
 repo = Repository(db)
 scan = repo.create_scan("deep", "all", 10, True)
 repo.finish_scan(scan, "completed")

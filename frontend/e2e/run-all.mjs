@@ -23,8 +23,11 @@ procs.push(spawn("npx", ["vite", "--port", String(WEB_PORT), "--strictPort"], { 
 await up(env.E2E_WEB);
 
 let failed = 0;
-for (const [seed, suite] of [["seed_migration.py", "migration.e2e.mjs"], ["seed_accounts.py", "accounts.e2e.mjs"], ["seed_accounts.py", "priority.e2e.mjs"], ["seed_accounts.py", "quick.e2e.mjs"]]) {
-  if (run(PY, [join("e2e", seed), data]) !== 0) throw new Error("seeding failed");
+const SUITES = [["seed_migration.py", "migration.e2e.mjs"], ["seed_accounts.py", "accounts.e2e.mjs"], ["seed_accounts.py", "priority.e2e.mjs"], ["seed_accounts.py", "quick.e2e.mjs"]];
+for (const [seed, suite] of SUITES.filter(([, name]) => !process.env.E2E_ONLY || process.env.E2E_ONLY.split(",").includes(name))) {  // E2E_ONLY=quick.e2e.mjs runs a single suite
+  // E2E_SCHEMA=8 seeds a disposable schema-8 database (explicit opt-in, temporary folder only); the default is the production schema 7.
+  const seedEnv = process.env.E2E_SCHEMA === "8" ? { ...env, E2E_SCHEMA: "8", NUMBERTRACE_ALLOW_SCHEMA8_MIGRATION: "disposable-database-only" } : env;
+  if (run(PY, [join("e2e", seed), data], { env: seedEnv }) !== 0) throw new Error("seeding failed");
   const backend = spawn(PY, ["-m", "app"], { cwd: join(ROOT, "backend"), stdio: "ignore", env: { ...env, NUMBERTRACE_DATA_DIR: data, NUMBERTRACE_PORT: String(API_PORT), NUMBERTRACE_FRONTEND_URL: env.E2E_WEB } });
   procs.push(backend);
   await up(`${env.E2E_API}/api/health`);

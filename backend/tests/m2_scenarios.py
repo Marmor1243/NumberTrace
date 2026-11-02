@@ -40,6 +40,7 @@ from tests.test_relay_attribution import SUBJECT as VINTED_SUBJECT
 from tests.test_relay_attribution import VINTED_RELAY
 
 GOLDEN = Path(__file__).parent / "golden" / "m2_baseline.json"
+TARGET = 7  # the schema every scenario database is created at; test_m2_equivalence also replays everything at 8 (opt-in, disposable)
 OLD = OldNumber("+4917612345678")  # synthetic
 OLD99 = OldNumber("+4917612345699")  # synthetic, for the relay/attribution fixtures
 _TIME_KEYS = {"created_at", "updated_at", "connected_at", "heartbeat_at", "started_at", "finished_at"}
@@ -114,7 +115,7 @@ def db_state(db: Path, scan_id: int | None = None) -> dict:
 
 def new_repo(tmp: str) -> Repository:
     path = Path(tmp) / "scenario.db"
-    init_db(path)
+    init_db(path, target_version=TARGET)
     return Repository(path)
 
 
@@ -481,7 +482,10 @@ class GmailHttpService:
 def api_settings(tmp: str) -> Settings:
     secret = Path(tmp) / "client_secret.json"
     secret.write_text(json.dumps(CLIENT_SECRET))
-    return Settings(_env_file=None, data_dir=Path(tmp) / "data", google_client_secrets_file=secret, frontend_url="http://localhost:5173")
+    settings = Settings(_env_file=None, data_dir=Path(tmp) / "data", google_client_secrets_file=secret, frontend_url="http://localhost:5173")
+    if TARGET != 7:
+        init_db(settings.db_path, target_version=TARGET)  # the app then finds a database that is already at that schema
+    return settings
 
 
 def scenario_api() -> dict:

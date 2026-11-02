@@ -160,6 +160,8 @@ def check_attribution(service_id: int, body: AttributionBody | None = None, ctx:
         raise _not_found() from None
     except reattribution.PlanChanged:
         raise HTTPException(409, {"code": "plan_changed", "message": "The result changed since you looked at it. Check again."}) from None
+    except reattribution.MailboxNotSupported:
+        raise HTTPException(409, {"code": "mailbox_not_supported", "message": "This mailbox cannot be checked yet."}) from None
 
 
 @router.delete("/accounts/{service_id}")
