@@ -256,6 +256,25 @@ backend\.venv\Scripts\python.exe -m app.rehearsal --source <a COPY of the databa
 
 It refuses a source inside the data folder, a source with a pending journal, anything that is not a clean schema 7, and an existing output file. Take a verified backup first (see Backups above).
 
+## Controlled migration to schema 8 (prepared, never automatic)
+
+Moving a real installation from schema 7 to schema 8 is a **separate, deliberate procedure** with its own commands. Nothing in the app or in `nt start` / `nt restart` can run it, and the environment variable used for disposable test databases is deliberately ignored by it. Until you decide to run it, your installation stays on schema 7.
+
+All commands take explicit paths. The real data folder is only touched with `--production`, and `apply` additionally needs the typed phrase `MIGRATE-MY-REAL-DATA-TO-SCHEMA-8`. Output is limited to check names, counts, hashes and short messages: no email text, notes, tokens, phone numbers or domain names.
+
+1. **Stop NumberTrace** (`nt stop`) and make sure nothing else uses the database.
+2. **Back up and verify** (the backup must live outside the data folder and outside the repository):
+   `python -m app.backup create --data-dir backend\.data --backup-dir "$env:USERPROFILE\NumberTrace-backups"` then `python -m app.backup verify <that backup>`.
+3. **Rehearse on a disposable copy made from that verified backup** (never from the live database; the backup stays unchanged):
+   `python -m app.schema_migration rehearse --backup <backup> --report "$env:USERPROFILE\NumberTrace-backups\rehearsal.json"`. It migrates a temporary copy, compares every decision and record with the original, injects a failure at each step to prove rollback and retry, and writes a counts-only report.
+4. **Preflight** (read-only): `python -m app.schema_migration preflight --data-dir backend\.data --backup <backup> --production`. It checks that the app is stopped (port, `nt` records, journals, write activity), that the database is a healthy schema 7 (integrity, foreign keys, no running scan, migration constraints), that there is enough free space, and that the backup is fully verified, holds identical encrypted files and **exactly the same data as the live database**. On success it prints a **plan code** that is bound to that exact state.
+5. **Migrate**: `python -m app.schema_migration apply --data-dir backend\.data --backup <backup> --plan <code> --production --confirm MIGRATE-MY-REAL-DATA-TO-SCHEMA-8`. It repeats the preflight, takes an exclusive lock, confirms under the lock that nothing changed, migrates and verifies inside one transaction (any error or interruption rolls back completely), then compares the result with the backup and writes an audit record next to your backups.
+6. **Check**: `python -m app.schema_migration verify --data-dir backend\.data --backup <backup> --smoke --production`. The smoke test works on a temporary copy and exercises the accounts API, the Migration Wizard statuses, Quick Review and the atomic Undo. Then `nt start`.
+
+**If anything goes wrong**, the database is either unchanged (every refusal and rollback says so) or you restore the verified backup: `nt stop`, `python -m app.backup restore <backup> --target backend\.data-restored`, rename `backend\.data` to `backend\.data-before-migration` and `backend\.data-restored` to `backend\.data`, `nt start`. Nothing in this procedure ever deletes or overwrites a backup.
+
+**Keep backups private.** They contain your encrypted credentials and your email-derived evidence. The credential files stay encrypted (they only work for your Windows user) but the database does not. Keep backups under your user profile, never inside the repository or a cloud-synced folder; no tool here uploads or commits anything. Windows access rights of a new folder are inherited from its parent and the tools cannot tighten them: choose a parent that only you can read.
+
 ## Upgrading
 
 Start the app as usual. On first start the database is **migrated automatically** after a backup copy is saved next to it (`numbertrace.db.bak-v0` / `.bak-v2`). Nothing is deleted: scan history, tokens, phone number, services, statuses and notes carry over. v0.3 adds coverage columns to the scan history (older scans show what they recorded) and a retry list.

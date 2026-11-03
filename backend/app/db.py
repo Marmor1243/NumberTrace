@@ -298,6 +298,7 @@ def init_db(path: Path, *, target_version: int = LATEST_VERSION) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path, timeout=10, isolation_level=None)
     try:
+        conn.execute("PRAGMA foreign_keys = OFF")  # explicit: the table rebuild in migration 8 needs it, whatever SQLite was compiled with
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         if version >= target_version:
             return
@@ -308,6 +309,7 @@ def init_db(path: Path, *, target_version: int = LATEST_VERSION) -> None:
             if not backup.exists():
                 shutil.copy2(path, backup)
             conn = sqlite3.connect(path, timeout=10, isolation_level=None)
+            conn.execute("PRAGMA foreign_keys = OFF")  # a NEW connection: the setting above belonged to the one that was closed for the backup copy
         for number, migrate in enumerate(migrations, start=1):
             if version < number:
                 conn.execute("BEGIN")
